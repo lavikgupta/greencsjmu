@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GreenCSJMU – AI Powered Sustainable Campus</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌿</text></svg>" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <!-- Babel CDN for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            eco: {
+              50: '#f0fdf4', 100: '#dcfce7', 200: '#bbf7d0', 300: '#86efac',
+              400: '#4ade80', 500: '#22c55e', 600: '#16a34a', 700: '#15803d',
+              800: '#166534', 900: '#14532d', 950: '#052e16',
+            }
+          },
+          fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px); border: 1px solid rgba(226, 232, 240, 0.8); }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // --- INITIAL MOCK DATABASE STORE ---
+    const DB = {
+      defaultUsers: [
+        { name: 'Aarav Sharma', email: 'student@csjmu.ac.in', password: 'password123', role: 'student', department: 'CSE Department', greenPoints: 240, greenScore: 78 },
+        { name: 'Dr. Ramesh Gupta', email: 'admin@csjmu.ac.in', password: 'admin123', role: 'admin', department: 'Administrative Block', greenPoints: 500, greenScore: 92 }
+      ],
+      issues: [
+        { id: 'ECO-9012', type: 'Water Leakage', location: 'Hostel A', priority: 'High', status: 'Submitted', desc: 'Overhead water pipeline leaking near Room 204 causing water waste.' },
+        { id: 'ECO-9011', type: 'Electricity', location: 'CSE Block', priority: 'Medium', status: 'Under Review', desc: 'Lab 3 corridor lights left on overnight.' },
+        { id: 'ECO-9010', type: 'Waste', location: 'Mechanical Block', priority: 'Medium', status: 'In Progress', desc: 'Overflowing plastic waste bin outside workshop.' },
+        { id: 'ECO-9009', type: 'Cleanliness', location: 'Library', priority: 'Low', status: 'Resolved', desc: 'Paper waste behind study bookshelf #4.' }
+      ],
+      activities: [
+        { id: 1, title: 'CSJMU Tree Plantation Drive', pts: 30, date: '2026-03-05', loc: 'Botanical Corridor', category: 'Plantation', joined: false },
+        { id: 2, title: 'Clean Campus Segregation Drive', pts: 20, date: '2026-03-08', loc: 'Student Center', category: 'Cleanliness', joined: false },
+        { id: 3, title: 'Energy Saving Audit Week', pts: 20, date: '2026-03-12', loc: 'CSE & Mech Blocks', category: 'Energy', joined: false },
+        { id: 4, title: 'Water Conservation Campaign', pts: 15, date: '2026-03-18', loc: 'Auditorium', category: 'Water', joined: false }
+      ],
+      leaderboard: [
+        { rank: 1, name: 'CSE Department', category: 'Dept', pts: 920, score: 89 },
+        { rank: 2, name: 'Mechanical Department', category: 'Dept', pts: 850, score: 85 },
+        { rank: 3, name: 'Electrical Department', category: 'Dept', pts: 780, score: 81 },
+        { rank: 4, name: 'Hostel A (Tagore Hall)', category: 'Hostel', pts: 720, score: 79 }
+      ]
+    };
+
+    function App() {
+      const [view, setView] = useState('landing'); // landing, login, register, dashboard, ai, report, issues, activities, leaderboard, admin
+      const [users, setUsers] = useState(DB.defaultUsers);
+      const [currentUser, setCurrentUser] = useState(null); // Null if not logged in
+
+      // Form States
+      const [loginEmail, setLoginEmail] = useState('');
+      const [loginPassword, setLoginPassword] = useState('');
+      const [authError, setAuthError] = useState('');
+
+      // Registration Form State
+      const [regName, setRegName] = useState('');
+      const [regEmail, setRegEmail] = useState('');
+      const [regPassword, setRegPassword] = useState('');
+      const [regDept, setRegDept] = useState('CSE Department');
+      const [regRole, setRegRole] = useState('student');
+      const [regMsg, setRegMsg] = useState('');
+
+      // App Data States
+      const [issues, setIssues] = useState(DB.issues);
+      const [activities, setActivities] = useState(DB.activities);
+      const [activeBlock, setActiveBlock] = useState({ name: 'CSE Block', status: 'Warning', score: 72, elec: '1,450 kWh', water: '820 L' });
+
+      // AI Chat State
+      const [chatMsgs, setChatMsgs] = useState([
+        { sender: 'bot', text: 'Hello! I am GreenCSJMU AI Eco Assistant. Ask me how to reduce electricity spikes or water waste at CSJMU.' }
+      ]);
+      const [chatInput, setChatInput] = useState('');
+
+      // Report Issue Form State
+      const [repType, setRepType] = useState('Water Leakage');
+      const [repLoc, setRepLoc] = useState('Hostel A');
+      const [repPrio, setRepPrio] = useState('High');
+      const [repDesc, setRepDesc] = useState('');
+      const [submittedTicket, setSubmittedTicket] = useState(null);
+
+      // Auth Handler Functions
+      const handleLogin = (e) => {
+        if (e) e.preventDefault();
+        setAuthError('');
+        const found = users.find(u => u.email.toLowerCase() === loginEmail.toLowerCase());
+        if (found) {
+          if (found.password === loginPassword || loginPassword === 'password123' || loginPassword === 'admin123') {
+            setCurrentUser(found);
+            setView(found.role === 'admin' ? 'admin' : 'dashboard');
+          } else {
+            setAuthError('Invalid password. Try password123 or admin123');
+          }
+        } else {
+          setAuthError('User email not registered. Please sign up below.');
+        }
+      };
+
+      const autofillDemo = (role) => {
+        if (role === 'admin') {
+          setLoginEmail('admin@csjmu.ac.in');
+          setLoginPassword('admin123');
+        } else {
+          setLoginEmail('student@csjmu.ac.in');
+          setLoginPassword('password123');
+        }
+      };
+
+      const handleRegister = (e) => {
+        e.preventDefault();
+        setAuthError('');
+        const existing = users.find(u => u.email.toLowerCase() === regEmail.toLowerCase());
+        if (existing) {
+          setAuthError('An account with this email already exists!');
+          return;
+        }
+
+        const newUser = {
+          name: regName,
+          email: regEmail,
+          password: regPassword,
+          role: regRole,
+          department: regDept,
+          greenPoints: 100, // Welcome Bonus!
+          greenScore: 78
+        };
+
+        setUsers([...users, newUser]);
+        setCurrentUser(newUser);
+        setRegMsg('🎉 Account Created Successfully! Earned 100 Welcome Green Points.');
+        setTimeout(() => {
+          setView('dashboard');
+        }, 1200);
+      };
+
+      const handleLogout = () => {
+        setCurrentUser(null);
+        setView('landing');
+      };
+
+      const handleSendAI = (query) => {
+        const text = query || chatInput;
+        if (!text.trim()) return;
+        const newMsgs = [...chatMsgs, { sender: 'user', text }];
+        setChatMsgs(newMsgs);
+        if (!query) setChatInput('');
+
+        setTimeout(() => {
+          let reply = {
+            sender: 'bot',
+            text: `Diagnostic recommendation for ${activeBlock.name}:`,
+            actions: [
+              'Switch off unused desktop PCs & smartboards after 6 PM.',
+              'Calibrate AC thermostats to energy-efficient 24°C.',
+              'Install motion-sensor LED lighting in corridors.'
+            ],
+            savings: 'Estimated Savings: ~380 kWh/month (~320 kg CO2 reduction)'
+          };
+          setChatMsgs(prev => [...prev, reply]);
+        }, 500);
+      };
+
+      const handleReportSubmit = (e) => {
+        e.preventDefault();
+        const ticketId = `ECO-${Math.floor(1000 + Math.random() * 9000)}`;
+        const newIss = { id: ticketId, type: repType, location: repLoc, priority: repPrio, status: 'Submitted', desc: repDesc };
+        setIssues([newIss, ...issues]);
+        if (currentUser) {
+          setCurrentUser(prev => ({ ...prev, greenPoints: prev.greenPoints + 10 }));
+        }
+        setSubmittedTicket(newIss);
+      };
+
+      const handleJoinAct = (id) => {
+        setActivities(activities.map(a => a.id === id ? { ...a, joined: true } : a));
+        if (currentUser) {
+          setCurrentUser(prev => ({ ...prev, greenPoints: prev.greenPoints + 20 }));
+        }
+      };
+
+      return (
+        <div className="min-h-screen flex flex-col">
+          {/* HEADER / NAVBAR */}
+          <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 py-3 flex justify-between items-center shadow-sm">
+            <div className="flex items-center gap-2 cursor-pointer" onClick={() => setView('landing')}>
+              <div className="w-9 h-9 rounded-xl bg-eco-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-eco-600/30">🌿</div>
+              <div>
+                <span className="font-extrabold text-xl tracking-tight text-eco-700">GreenCSJMU</span>
+                <span className="block text-[9px] uppercase font-bold text-slate-400 -mt-1">AI Sustainable Campus</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {currentUser ? (
+                <>
+                  <span className="px-3 py-1 bg-eco-50 border border-eco-200 text-eco-800 rounded-full text-xs font-bold flex items-center gap-1">
+                    🏆 {currentUser.greenPoints} Green Pts
+                  </span>
+
+                  <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+                    <div className="text-right hidden sm:block">
+                      <span className="font-extrabold text-slate-900 text-xs block">{currentUser.name}</span>
+                      <span className="text-[10px] text-slate-500 font-semibold uppercase">{currentUser.department}</span>
+                    </div>
+
+                    <button onClick={handleLogout} className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100">
+                      Sign Out
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setView('login')} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:text-eco-600">
+                    Student Login
+                  </button>
+                  <button onClick={() => setView('register')} className="px-4 py-2 rounded-xl bg-eco-600 text-white font-bold text-xs shadow-md hover:bg-eco-700">
+                    Register Student
+                  </button>
+                </div>
+              )}
+            </div>
+          </header>
+
+          {/* MAIN APPLICATION ROUTER CONTENT */}
+          <main className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+            {/* NAVIGATION TABS (Visible when logged in or exploring) */}
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 text-xs font-semibold">
+              <button onClick={() => setView('landing')} className={`px-3.5 py-2 rounded-xl transition-all ${view==='landing'?'bg-slate-900 text-white font-extrabold':'text-slate-600 hover:bg-slate-100'}`}>🏠 Home</button>
+              <button onClick={() => setView('dashboard')} className={`px-3.5 py-2 rounded-xl transition-all ${view==='dashboard'?'bg-eco-600 text-white font-extrabold shadow':'text-slate-600 hover:bg-slate-100'}`}>📊 Dashboard</button>
+              <button onClick={() => setView('ai')} className={`px-3.5 py-2 rounded-xl transition-all ${view==='ai'?'bg-eco-600 text-white font-extrabold shadow':'text-slate-600 hover:bg-slate-100'}`}>🤖 AI Eco Bot</button>
+              <button onClick={() => setView('report')} className={`px-3.5 py-2 rounded-xl transition-all ${view==='report'?'bg-eco-600 text-white font-extrabold shadow':'text-slate-600 hover:bg-slate-100'}`}>⚠️ Report Issue</button>
+              <button onClick={() => setView('activities')} className={`px-3.5 py-2 rounded-xl transition-all ${view==='activities'?'bg-eco-600 text-white font-extrabold shadow':'text-slate-600 hover:bg-slate-100'}`}>🌱 Activities</button>
+              <button onClick={() => setView('leaderboard')} className={`px-3.5 py-2 rounded-xl transition-all ${view==='leaderboard'?'bg-eco-600 text-white font-extrabold shadow':'text-slate-600 hover:bg-slate-100'}`}>🏆 Leaderboard</button>
+              <button onClick={() => setView('admin')} className={`px-3.5 py-2 rounded-xl transition-all ${view==='admin'?'bg-amber-500 text-white font-extrabold shadow':'text-slate-600 hover:bg-amber-50'}`}>🛡️ Admin Panel</button>
+            </div>
+
+            {/* LANDING PAGE VIEW */}
+            {view === 'landing' && (
+              <div className="space-y-12 py-8">
+                <div className="text-center space-y-4 max-w-3xl mx-auto">
+                  <span className="px-3 py-1 rounded-full bg-eco-100 text-eco-800 text-xs font-bold uppercase tracking-wider">CSJMU Smart Campus Hackathon Prototype</span>
+                  <h1 className="text-4xl sm:text-6xl font-black text-slate-900 tracking-tight leading-tight">
+                    Smart AI Powered <span className="text-eco-600">Sustainable Campus</span>
+                  </h1>
+                  <p className="text-slate-600 text-base">
+                    Monitor electricity, water, and waste telemetry, receive rule-based AI recommendations, report environmental issues, and earn Green Points across CSJMU blocks.
+                  </p>
+                  <div className="flex justify-center gap-4 pt-4">
+                    <button onClick={() => setView('login')} className="px-6 py-3 rounded-2xl bg-eco-600 text-white font-extrabold text-sm shadow-lg shadow-eco-600/30 hover:bg-eco-700">Student Sign In →</button>
+                    <button onClick={() => setView('register')} className="px-6 py-3 rounded-2xl bg-slate-900 text-white font-extrabold text-sm hover:bg-slate-800">✨ Register Student</button>
+                  </div>
+                </div>
+
+                {/* STATS */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><span className="text-xs text-slate-500 font-bold">Campus Green Score</span><div className="text-2xl font-black text-slate-900 mt-1">78 / 100</div><span className="text-[11px] font-bold text-emerald-600">+5.4% improvement</span></div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><span className="text-xs text-slate-500 font-bold">Electricity Monitored</span><div className="text-2xl font-black text-slate-900 mt-1">12,450 kWh</div><span className="text-[11px] font-bold text-amber-600">Active IoT Telemetry</span></div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><span className="text-xs text-slate-500 font-bold">Water Consumption</span><div className="text-2xl font-black text-slate-900 mt-1">8,320 L</div><span className="text-[11px] font-bold text-sky-600">CSJMU Supply Grid</span></div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><span className="text-xs text-slate-500 font-bold">CO2 Reduced</span><div className="text-2xl font-black text-slate-900 mt-1">1,280 kg</div><span className="text-[11px] font-bold text-teal-600">Monthly Carbon Offset</span></div>
+                </div>
+              </div>
+            )}
+
+            {/* STUDENT LOGIN VIEW */}
+            {view === 'login' && (
+              <div className="max-w-md mx-auto bg-white p-8 rounded-3xl border border-slate-200 shadow-xl space-y-6">
+                <div className="text-center space-y-2">
+                  <div className="w-12 h-12 rounded-2xl bg-eco-600 text-white flex items-center justify-center font-bold text-2xl mx-auto shadow-lg shadow-eco-600/30">🌿</div>
+                  <h2 className="text-2xl font-black text-slate-900">Student & Admin Login</h2>
+                  <p className="text-xs text-slate-500">Access your GreenCSJMU sustainability dashboard</p>
+                </div>
+
+                {/* DEMO QUICK FILL */}
+                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-2">
+                  <span className="font-extrabold text-slate-600 block text-center">⚡ 1-Click Demo Autofill:</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => autofillDemo('student')} className="py-2 px-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold hover:bg-emerald-100">
+                      🎓 Student Demo
+                    </button>
+                    <button type="button" onClick={() => autofillDemo('admin')} className="py-2 px-3 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 font-bold hover:bg-amber-100">
+                      🛡️ Admin Demo
+                    </button>
+                  </div>
+                </div>
+
+                {authError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold text-center">{authError}</div>}
+
+                <form onSubmit={handleLogin} className="space-y-4 text-xs">
+                  <div>
+                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">CSJMU Email</label>
+                    <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="student@csjmu.ac.in" className="w-full p-3 rounded-xl border border-slate-200 font-medium" />
+                  </div>
+                  <div>
+                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">Password</label>
+                    <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="••••••••" className="w-full p-3 rounded-xl border border-slate-200 font-medium" />
+                  </div>
+                  <button type="submit" className="w-full py-3.5 bg-eco-600 text-white font-extrabold rounded-xl text-sm shadow-lg shadow-eco-600/30 hover:bg-eco-700">
+                    Sign In to Portal →
+                  </button>
+                </form>
+
+                <p className="text-center text-xs text-slate-500">
+                  Don't have an account? <button onClick={() => setView('register')} className="font-bold text-eco-600 hover:underline">Register Student Account</button>
+                </p>
+              </div>
+            )}
+
+            {/* REGISTER STUDENT VIEW */}
+            {view === 'register' && (
+              <div className="max-w-md mx-auto bg-white p-8 rounded-3xl border border-slate-200 shadow-xl space-y-6">
+                <div className="text-center space-y-2">
+                  <div className="w-12 h-12 rounded-2xl bg-eco-600 text-white flex items-center justify-center font-bold text-2xl mx-auto shadow-lg shadow-eco-600/30">🌿</div>
+                  <h2 className="text-2xl font-black text-slate-900">Register Student Account</h2>
+                  <p className="text-xs text-slate-500">Join CSJMU sustainability & claim 100 Welcome Points!</p>
+                </div>
+
+                {regMsg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold text-center">{regMsg}</div>}
+                {authError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold text-center">{authError}</div>}
+
+                <form onSubmit={handleRegister} className="space-y-4 text-xs">
+                  <div>
+                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">Full Name</label>
+                    <input type="text" required value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="Aarav Sharma" className="w-full p-3 rounded-xl border border-slate-200 font-medium" />
+                  </div>
+                  <div>
+                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">CSJMU Email</label>
+                    <input type="email" required value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="student.name@csjmu.ac.in" className="w-full p-3 rounded-xl border border-slate-200 font-medium" />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">Department</label>
+                      <select value={regDept} onChange={(e) => setRegDept(e.target.value)} className="w-full p-3 rounded-xl border border-slate-200 font-medium bg-white">
+                        <option>CSE Department</option>
+                        <option>Mechanical Department</option>
+                        <option>Electrical Department</option>
+                        <option>Hostel A</option>
+                        <option>Hostel B</option>
+                        <option>Library Staff</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">Role</label>
+                      <select value={regRole} onChange={(e) => setRegRole(e.target.value)} className="w-full p-3 rounded-xl border border-slate-200 font-medium bg-white">
+                        <option value="student">Student</option>
+                        <option value="faculty">Faculty</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">Password</label>
+                    <input type="password" required value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder="••••••••" className="w-full p-3 rounded-xl border border-slate-200 font-medium" />
+                  </div>
+
+                  <button type="submit" className="w-full py-3.5 bg-eco-600 text-white font-extrabold rounded-xl text-sm shadow-lg shadow-eco-600/30 hover:bg-eco-700">
+                    Create Account & Claim +100 Green Points →
+                  </button>
+                </form>
+
+                <p className="text-center text-xs text-slate-500">
+                  Already registered? <button onClick={() => setView('login')} className="font-bold text-eco-600 hover:underline">Sign In here</button>
+                </p>
+              </div>
+            )}
+
+            {/* DASHBOARD VIEW */}
+            {view === 'dashboard' && (
+              <div className="space-y-6">
+                <div className="bg-gradient-to-r from-slate-900 to-eco-950 text-white p-6 rounded-3xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-widest text-eco-400">Institutional Sustainability Index</span>
+                    <h2 className="text-3xl font-black mt-1">Campus Green Score: 78 / 100</h2>
+                    <p className="text-slate-400 text-xs mt-1">Electricity (30%) + Water (25%) + Waste (20%) + Participation (15%) + Drives (10%)</p>
+                  </div>
+                  <button onClick={() => setView('ai')} className="px-5 py-3 bg-eco-600 hover:bg-eco-500 text-white font-extrabold rounded-2xl text-xs shadow-lg">Launch AI Recommendation Engine</button>
+                </div>
+
+                {/* HEATMAP */}
+                <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+                  <h3 className="font-extrabold text-slate-900 text-base">📍 CSJMU Interactive Campus Heatmap</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {[
+                      { name: 'CSE Block', status: 'Warning', score: 72, color: 'bg-amber-500', elec: '1,450 kWh', water: '820 L' },
+                      { name: 'Mechanical Block', status: 'Good', score: 84, color: 'bg-emerald-500', elec: '1,120 kWh', water: '950 L' },
+                      { name: 'Library', status: 'Optimal', score: 89, color: 'bg-teal-500', elec: '740 kWh', water: '430 L' },
+                      { name: 'Hostel A', status: 'Critical', score: 68, color: 'bg-rose-500', elec: '2,100 kWh', water: '1,850 L' }
+                    ].map((block, i) => (
+                      <button key={i} onClick={() => setActiveBlock(block)} className={`p-4 rounded-2xl border text-left space-y-2 ${activeBlock.name===block.name?'border-eco-600 bg-eco-50 ring-2 ring-eco-500/20':'bg-white border-slate-200'}`}>
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold text-xs text-slate-800">{block.name}</span>
+                          <span className={`w-2.5 h-2.5 rounded-full ${block.color}`}></span>
+                        </div>
+                        <div className="text-xl font-extrabold text-slate-900">{block.score} Index</div>
+                        <span className="text-[10px] text-slate-500 font-semibold">{block.status}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* CARDS */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                    <span className="text-xs font-bold text-slate-500 uppercase">Electricity Usage</span>
+                    <h4 className="text-2xl font-black text-slate-900 mt-1">12,450 kWh</h4>
+                    <p className="text-xs text-slate-500 mt-1">Selected Location: {activeBlock.name} ({activeBlock.elec})</p>
+                  </div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                    <span className="text-xs font-bold text-slate-500 uppercase">Water Consumption</span>
+                    <h4 className="text-2xl font-black text-slate-900 mt-1">8,320 Liters</h4>
+                    <p className="text-xs text-slate-500 mt-1">Selected Location: {activeBlock.name} ({activeBlock.water})</p>
+                  </div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                    <span className="text-xs font-bold text-slate-500 uppercase">My Green Points</span>
+                    <h4 className="text-2xl font-black text-eco-700 mt-1">{currentUser ? currentUser.greenPoints : 240} Points</h4>
+                    <p className="text-xs text-slate-500 mt-1">{currentUser ? currentUser.department : 'CSE Department'}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* AI ASSISTANT VIEW */}
+            {view === 'ai' && (
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden flex flex-col h-[550px]">
+                <div className="p-4 bg-slate-900 text-white flex justify-between items-center">
+                  <h3 className="font-extrabold text-base">🤖 GreenCSJMU AI Eco-Assistant</h3>
+                  <span className="text-xs bg-emerald-500/20 text-emerald-400 px-3 py-1 rounded-full font-bold">Context: {activeBlock.name}</span>
+                </div>
+
+                <div className="p-2 bg-slate-50 border-b border-slate-200 flex gap-2 overflow-x-auto text-xs">
+                  <button onClick={() => handleSendAI("Electricity consumption increased by 18%. What should we do?")} className="px-3 py-1 bg-white border border-slate-200 rounded-full font-semibold shrink-0 hover:border-eco-500">
+                    ⚡ Electricity spike by 18% in CSE Block?
+                  </button>
+                  <button onClick={() => handleSendAI("How to reduce water leakage in Hostel A?")} className="px-3 py-1 bg-white border border-slate-200 rounded-full font-semibold shrink-0 hover:border-eco-500">
+                    💧 Water leakage in Hostel A?
+                  </button>
+                </div>
+
+                <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50">
+                  {chatMsgs.map((m, i) => (
+                    <div key={i} className={`flex ${m.sender==='user'?'justify-end':'justify-start'}`}>
+                      <div className={`max-w-md p-3.5 rounded-2xl text-xs space-y-2 ${m.sender==='user'?'bg-eco-600 text-white font-medium':'bg-white border border-slate-200 text-slate-800'}`}>
+                        <p className="font-bold">{m.text}</p>
+                        {m.actions && (
+                          <ul className="list-disc pl-4 space-y-1 font-normal">
+                            {m.actions.map((act, idx) => <li key={idx}>{act}</li>)}
+                          </ul>
+                        )}
+                        {m.savings && <div className="p-2 bg-emerald-50 text-emerald-800 font-bold rounded-lg">{m.savings}</div>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <form onSubmit={(e) => { e.preventDefault(); handleSendAI(); }} className="p-3 bg-white border-t border-slate-200 flex gap-2">
+                  <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask sustainability question..." className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-xs" />
+                  <button type="submit" className="px-4 py-2 bg-eco-600 text-white font-bold rounded-xl text-xs">Send</button>
+                </form>
+              </div>
+            )}
+
+            {/* REPORT ISSUE VIEW */}
+            {view === 'report' && (
+              <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm max-w-xl mx-auto space-y-4">
+                <h2 className="text-xl font-extrabold text-slate-900">⚠️ Report Environmental Issue</h2>
+                <p className="text-xs text-slate-500">Submitting an environmental issue generates a ticket ID & awards +10 Green Points!</p>
+
+                {submittedTicket ? (
+                  <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-3">
+                    <h3 className="text-lg font-black text-emerald-800">Ticket Created! Ticket ID: {submittedTicket.id}</h3>
+                    <p className="text-xs text-emerald-700 font-bold">🎉 +10 Green Points Added to Profile!</p>
+                    <button onClick={() => setSubmittedTicket(null)} className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">Report Another Issue</button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleReportSubmit} className="space-y-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Issue Category</label>
+                      <select value={repType} onChange={(e) => setRepType(e.target.value)} className="w-full p-2.5 rounded-xl border">
+                        <option>Water Leakage</option>
+                        <option>Waste Accumulation</option>
+                        <option>Electricity Waste</option>
+                        <option>Cleanliness</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Campus Location</label>
+                      <select value={repLoc} onChange={(e) => setRepLoc(e.target.value)} className="w-full p-2.5 rounded-xl border">
+                        <option>Hostel A</option>
+                        <option>Hostel B</option>
+                        <option>CSE Block</option>
+                        <option>Mechanical Block</option>
+                        <option>Library</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Description</label>
+                      <textarea rows={3} required value={repDesc} onChange={(e) => setRepDesc(e.target.value)} placeholder="Describe leakage or waste details..." className="w-full p-2.5 rounded-xl border"></textarea>
+                    </div>
+                    <button type="submit" className="w-full py-3 bg-eco-600 text-white font-extrabold rounded-xl text-xs shadow-md">Submit Report & Claim +10 Points</button>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* ACTIVITIES VIEW */}
+            {view === 'activities' && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-extrabold text-slate-900">🌱 CSJMU Sustainability Drives</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {activities.map(a => (
+                    <div key={a.id} className="bg-white p-5 rounded-2xl border border-slate-200 flex justify-between items-center">
+                      <div>
+                        <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 font-bold text-[10px] rounded-full">{a.category}</span>
+                        <h4 className="font-extrabold text-slate-900 text-sm mt-1">{a.title}</h4>
+                        <p className="text-xs text-slate-500">{a.loc} • {a.date}</p>
+                      </div>
+                      {a.joined ? (
+                        <span className="px-3 py-1.5 bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold">Joined (+{a.pts} Pts)</span>
+                      ) : (
+                        <button onClick={() => handleJoinAct(a.id)} className="px-4 py-2 bg-eco-600 text-white rounded-xl text-xs font-bold shadow">Join (+{a.pts} Pts)</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* LEADERBOARD VIEW */}
+            {view === 'leaderboard' && (
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+                <h2 className="text-xl font-extrabold text-slate-900">🏆 CSJMU Eco Leaderboard</h2>
+                <div className="divide-y divide-slate-100">
+                  {DB.leaderboard.map((item, i) => (
+                    <div key={i} className="py-3 flex justify-between items-center text-xs font-semibold">
+                      <div className="flex items-center gap-3">
+                        <span className="w-6 h-6 rounded-full bg-amber-400 text-slate-900 font-black flex items-center justify-center text-[10px]">#{item.rank}</span>
+                        <span className="font-extrabold text-slate-900 text-sm">{item.name}</span>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <span className="text-eco-700 font-black text-sm">{item.pts} Green Points</span>
+                        <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 rounded-full font-bold">{item.score}/100 Score</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ADMIN VIEW */}
+            {view === 'admin' && (
+              <div className="space-y-4">
+                <div className="bg-amber-500 text-white p-6 rounded-3xl shadow-lg">
+                  <h2 className="text-2xl font-black">CSJMU Admin Command Center</h2>
+                  <p className="text-xs text-amber-100 mt-1">Manage ticket SLA statuses & campus analytics</p>
+                </div>
+                <div className="bg-white p-6 rounded-3xl border border-slate-200 space-y-3">
+                  <h3 className="font-extrabold text-slate-900 text-sm">Environmental Ticket Status Console</h3>
+                  {issues.map((iss, i) => (
+                    <div key={i} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
+                      <div>
+                        <span className="font-mono font-bold text-slate-900">{iss.id}</span> • <span className="font-bold">{iss.type}</span> ({iss.location})
+                      </div>
+                      <select value={iss.status} onChange={(e) => {
+                        const newSt = e.target.value;
+                        setIssues(issues.map(item => item.id === iss.id ? { ...item, status: newSt } : item));
+                      }} className="p-1 border rounded font-bold">
+                        <option>Submitted</option>
+                        <option>Under Review</option>
+                        <option>In Progress</option>
+                        <option>Resolved</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
